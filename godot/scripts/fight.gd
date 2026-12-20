@@ -74,13 +74,13 @@ func _process(delta: float) -> void:
 			player_velocity_y = 0.0
 			player_airborne = false
 
-	if (Input.is_key_just_pressed(KEY_J) or touch_actions.has("light")) and player_attack_time <= 0.0:
+	if touch_actions.has("light") and player_attack_time <= 0.0:
 		attack_player(0.13)
 		touch_actions.erase("light")
-	if (Input.is_key_just_pressed(KEY_K) or touch_actions.has("heavy")) and player_attack_time <= 0.0:
+	if touch_actions.has("heavy") and player_attack_time <= 0.0:
 		attack_player(0.24)
 		touch_actions.erase("heavy")
-	if (Input.is_key_just_pressed(KEY_L) or touch_actions.has("ki")) and player_attack_time <= 0.0 and player_ki >= 20.0:
+	if touch_actions.has("ki") and player_attack_time <= 0.0 and player_ki >= 20.0:
 		player_ki -= 20.0
 		attack_player(0.34)
 		message = "KI BURST!"
@@ -127,6 +127,13 @@ func _resolve_hits() -> void:
 			message_time = 0.35
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_J:
+			touch_actions["light"] = true
+		elif event.keycode == KEY_K:
+			touch_actions["heavy"] = true
+		elif event.keycode == KEY_L:
+			touch_actions["ki"] = true
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var action := _button_at(event.position)
