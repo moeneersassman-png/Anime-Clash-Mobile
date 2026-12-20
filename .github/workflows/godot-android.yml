@@ -67,6 +67,34 @@ jobs:
         run: |
           "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --path godot --quit-after 5
 
+      - name: Verify actual game rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+          mkdir -p /tmp/anime-clash-frames
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" \
+            --path godot \
+            --rendering-method gl_compatibility \
+            --rendering-driver opengl3 \
+            --write-movie /tmp/anime-clash-frames/frame.png \
+            --fixed-fps 2 \
+            --quit-after 3
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageStat
+          frames = sorted(Path("/tmp/anime-clash-frames").glob("frame*.png"))
+          if not frames:
+              raise SystemExit("Rendering test failed: Godot produced no PNG frames.")
+          image = Image.open(frames[-1]).convert("RGB")
+          stats = ImageStat.Stat(image)
+          spread = sum(stats.stddev)
+          colors = image.getcolors(image.width * image.height)
+          distinct = len(colors) if colors else 100000
+          print(f"Rendered frame: {image.size}, color spread={spread:.1f}, distinct colors={distinct}")
+          if spread < 20 or distinct < 20:
+              raise SystemExit("Rendering test failed: captured frame appears blank or nearly uniform.")
+          PY
+
       - name: Export Android debug APK
         run: |
           mkdir -p godot/build
