@@ -19,3 +19,5 @@ This branch starts the Godot-based remake alongside the existing Android/WebView
 4. Add tag-team/assist systems and expand to 3v3.
 
 All characters, art, audio and effects will be original. The game is inspired by the broad mechanics and presentation of 2.5D anime fighters, not a reproduction of Dragon Ball FighterZ assets.
+
+Android APK builds are handled by the GitHub Actions workflow in `.github/workflows/godot-android.yml`.
