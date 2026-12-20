@@ -71,6 +71,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1-mesa-dri
+          python3 -m pip install --user pillow
           mkdir -p /tmp/anime-clash-frames
           xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" \
             --path godot \
