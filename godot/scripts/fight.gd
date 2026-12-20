@@ -195,7 +195,7 @@ func _draw_fighter(x: float, y: float, facing: float, primary: Color, dark: Colo
 	draw_line(center + Vector2(-13, 50), center + Vector2(-24, 82), primary, 13.0)
 	draw_line(center + Vector2(13, 50), center + Vector2(24, 82), primary, 13.0)
 	draw_line(center + Vector2(-22, 17), center + Vector2(-34, 43), primary, 14.0)
-	var arm_end := center + Vector2(direction * (attack > 0.0 ? 62.0 : 31.0), guarding ? -2.0 : 27.0)
+	var arm_end := center + Vector2(direction * (62.0 if attack > 0.0 else 31.0), -2.0 if guarding else 27.0)
 	draw_line(center + Vector2(20, 17), arm_end, primary, 15.0)
 	draw_circle(arm_end, 10, Color(0.95, 0.78, 0.63))
 	draw_colored_polygon(PackedVector2Array([center + Vector2(-23 + lean, -42), center + Vector2(22 + lean, -42), center + Vector2(27, 15), center + Vector2(-25, 15)]), primary)
