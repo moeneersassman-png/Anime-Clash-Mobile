@@ -190,7 +190,7 @@ func _draw_fighter(x: float, y: float, facing: float, primary: Color, dark: Colo
 		lean = direction * 10.0
 	if flash > 0.0:
 		primary = Color.WHITE
-	draw_ellipse(center + Vector2(0, 87), Vector2(42, 9), Color(0, 0, 0, 0.35))
+	_draw_ellipse(center + Vector2(0, 87), Vector2(42, 9), Color(0, 0, 0, 0.35))
 	draw_colored_polygon(PackedVector2Array([center + Vector2(-23, 8), center + Vector2(23, 8), center + Vector2(29, 55), center + Vector2(-28, 55)]), dark)
 	draw_line(center + Vector2(-13, 50), center + Vector2(-24, 82), primary, 13.0)
 	draw_line(center + Vector2(13, 50), center + Vector2(24, 82), primary, 13.0)
@@ -227,5 +227,5 @@ func _draw_controls() -> void:
 		var color := Color(0.18, 0.48, 0.72, 0.72) if active else Color(0.07, 0.13, 0.23, 0.62)
 		draw_circle(rect.get_center(), rect.size.x * 0.48, color)
 		draw_arc(rect.get_center(), rect.size.x * 0.48, 0.0, TAU, 36, Color(0.55, 0.78, 1.0, 0.75), 3.0)
-		var label := action.to_upper()
+		var label: String = action.to_upper()
 		draw_string(ThemeDB.fallback_font, rect.get_center() + Vector2(-25, 7), label, HORIZONTAL_ALIGNMENT_CENTER, 50, 17, Color.WHITE)
