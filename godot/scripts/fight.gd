@@ -44,12 +44,46 @@ var hit_sparks: Array[Dictionary] = []
 var ambient_time := 0.0
 var combo_count := 0
 var combo_timer := 0.0
+var player_sprite: Sprite2D
+var enemy_sprite: Sprite2D
+var player_texture: Texture2D
+var enemy_texture: Texture2D
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
 	set_process(true)
 	set_process_input(true)
 	randomize()
+	player_texture = load("res://assets/characters/kairo_sprites.png") as Texture2D
+	enemy_texture = load("res://assets/characters/vex_sprites.png") as Texture2D
+	player_sprite = _make_fighter_sprite(player_texture)
+	enemy_sprite = _make_fighter_sprite(enemy_texture)
+	add_child(player_sprite)
+	add_child(enemy_sprite)
+	_update_fighter_sprites()
+
+func _make_fighter_sprite(sheet: Texture2D) -> Sprite2D:
+	var fighter := Sprite2D.new()
+	fighter.texture = sheet
+	fighter.region_enabled = true
+	fighter.region_rect = Rect2(0, 0, 256, 341)
+	fighter.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	fighter.scale = Vector2(0.78, 0.78)
+	fighter.centered = true
+	fighter.z_index = 1
+	return fighter
+
+func _update_fighter_sprites() -> void:
+	if player_sprite == null or enemy_sprite == null:
+		return
+	player_sprite.position = Vector2(player_x, player_y - 133)
+	enemy_sprite.position = Vector2(enemy_x, enemy_y - 133)
+	player_sprite.flip_h = player_facing < 0.0
+	enemy_sprite.flip_h = enemy_facing < 0.0
+	var player_frame := 2 if player_attack_time > 0.12 else (3 if player_guard else 0)
+	var enemy_frame := 2 if enemy_attack_time > 0.12 else 0
+	player_sprite.region_rect = Rect2(player_frame * 256, 0, 256, 341)
+	enemy_sprite.region_rect = Rect2(enemy_frame * 256, 0, 256, 341)
 
 func _process(delta: float) -> void:
 	ambient_time += delta
@@ -110,6 +144,7 @@ func _process(delta: float) -> void:
 
 	_cpu_update(delta)
 	_resolve_hits()
+	_update_fighter_sprites()
 	if player_health <= 0.0 or enemy_health <= 0.0:
 		round_over = true
 		message = "YOU WIN!" if enemy_health <= 0.0 else "DEFEATED"
@@ -196,8 +231,6 @@ func _button_at(point: Vector2) -> String:
 func _draw() -> void:
 	_draw_stage()
 	_draw_energy_effects()
-	_draw_fighter(player_x, player_y, Color(0.10, 0.78, 1.0), Color(0.025, 0.13, 0.32), player_facing, player_attack_time, player_flash, player_guard, true)
-	_draw_fighter(enemy_x, enemy_y, Color(1.0, 0.30, 0.20), Color(0.30, 0.035, 0.075), enemy_facing, enemy_attack_time, enemy_flash, false, false)
 	_draw_sparks()
 	_draw_hud()
 	_draw_controls()
