@@ -6,6 +6,8 @@ extends Node2D
 const FLOOR_Y := 570.0
 const LEFT_EDGE := 70.0
 const RIGHT_EDGE := 1210.0
+const MENU_PRACTICE := Rect2(420, 390, 440, 82)
+const MENU_FIGHT := Rect2(420, 495, 440, 82)
 const BUTTONS := {
 	"left": Rect2(35, 575, 92, 92),
 	"right": Rect2(235, 575, 92, 92),
@@ -56,6 +58,8 @@ var player_anim_fps := 8.0
 var player_anim_loop := true
 var player_anim_done := false
 var player_moving := false
+var screen_state := "menu"
+var practice_mode := false
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
@@ -71,6 +75,8 @@ func _ready() -> void:
 	enemy_sprite = _make_fighter_sprite(enemy_texture)
 	add_child(player_sprite)
 	add_child(enemy_sprite)
+	player_sprite.visible = false
+	enemy_sprite.visible = false
 	_set_player_animation("idle", true, 5.0)
 	_update_fighter_sprites()
 
@@ -190,6 +196,9 @@ func _update_fighter_sprites() -> void:
 
 func _process(delta: float) -> void:
 	ambient_time += delta
+	if screen_state == "menu":
+		queue_redraw()
+		return
 	if round_over:
 		queue_redraw()
 		return
@@ -246,11 +255,17 @@ func _process(delta: float) -> void:
 		message_time = 0.65
 		touch_actions.erase("ki")
 
-	_cpu_update(delta)
+	if practice_mode and enemy_health <= 0.0:
+		enemy_health = 100.0
+		enemy_flash = 0.0
+		message = "DUMMY RESET!"
+		message_time = 0.8
+	if not practice_mode:
+		_cpu_update(delta)
 	_resolve_hits()
 	_update_player_animation(delta)
 	_update_fighter_sprites()
-	if player_health <= 0.0 or enemy_health <= 0.0:
+	if not practice_mode and (player_health <= 0.0 or enemy_health <= 0.0):
 		round_over = true
 		message = "YOU WIN!" if enemy_health <= 0.0 else "DEFEATED"
 		message_time = 99.0
@@ -306,6 +321,17 @@ func _spawn_sparks(origin: Vector2, tint: Color) -> void:
 		hit_sparks.append({"pos": origin, "vel": Vector2(cos(angle), sin(angle)) * speed, "life": randf_range(0.12, 0.28), "tint": tint})
 
 func _input(event: InputEvent) -> void:
+	if screen_state == "menu":
+		if event is InputEventScreenTouch and event.pressed:
+			_handle_menu_press(event.position)
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_handle_menu_press(event.position)
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+				_start_game(false)
+			elif event.keycode == KEY_P:
+				_start_game(true)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_J:
 			touch_actions["light"] = true
@@ -335,6 +361,41 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and not event.pressed:
 		held.clear()
 
+func _handle_menu_press(point: Vector2) -> void:
+	if MENU_PRACTICE.has_point(point):
+		_start_game(true)
+	elif MENU_FIGHT.has_point(point):
+		_start_game(false)
+
+func _start_game(use_practice: bool) -> void:
+	practice_mode = use_practice
+	screen_state = "fight"
+	round_over = false
+	player_x = 350.0
+	enemy_x = 930.0
+	player_y = FLOOR_Y
+	enemy_y = FLOOR_Y
+	player_health = 100.0
+	enemy_health = 100.0
+	player_ki = 0.0
+	enemy_ki = 0.0
+	player_attack_time = 0.0
+	enemy_attack_time = 0.0
+	player_flash = 0.0
+	enemy_flash = 0.0
+	player_airborne = false
+	player_velocity_y = 0.0
+	combo_count = 0
+	combo_timer = 0.0
+	held.clear()
+	touch_actions.clear()
+	message = "PRACTICE MODE" if practice_mode else "FIGHT!"
+	message_time = 1.5
+	player_sprite.visible = true
+	enemy_sprite.visible = true
+	_set_player_animation("idle", true, 5.0)
+	_update_fighter_sprites()
+
 func _button_at(point: Vector2) -> String:
 	for action in BUTTONS:
 		if BUTTONS[action].has_point(point):
@@ -342,6 +403,9 @@ func _button_at(point: Vector2) -> String:
 	return ""
 
 func _draw() -> void:
+	if screen_state == "menu":
+		_draw_menu()
+		return
 	_draw_stage()
 	_draw_energy_effects()
 	_draw_sparks()
@@ -355,6 +419,31 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if combo_count > 1 and combo_timer > 0.0:
 		draw_string(ThemeDB.fallback_font, Vector2(675, 335), str(combo_count) + " HIT COMBO", HORIZONTAL_ALIGNMENT_LEFT, 260, 26, Color(0.55, 0.9, 1.0))
+
+func _draw_menu() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.012, 0.018, 0.052))
+	for i in range(22):
+		var y := float(i) * 34.0
+		draw_rect(Rect2(0, y, 1280, 17), Color(0.025, 0.055, 0.12, 0.42))
+	var pulse := 0.5 + 0.5 * sin(ambient_time * 2.0)
+	draw_circle(Vector2(640, 245), 220.0 + pulse * 16.0, Color(0.08, 0.32, 0.68, 0.08))
+	draw_circle(Vector2(640, 245), 155.0 + pulse * 10.0, Color(0.12, 0.48, 0.92, 0.10))
+	draw_arc(Vector2(640, 260), 245.0, 0.15, PI - 0.15, 90, Color(0.15, 0.65, 1.0, 0.45), 3.0)
+	draw_arc(Vector2(640, 260), 260.0, PI + 0.2, TAU - 0.2, 90, Color(0.85, 0.18, 0.34, 0.38), 3.0)
+	draw_string(ThemeDB.fallback_font, Vector2(0, 180), "ANIME", HORIZONTAL_ALIGNMENT_CENTER, 1280, 28, Color(0.55, 0.82, 1.0))
+	draw_string(ThemeDB.fallback_font, Vector2(0, 255), "CLASH", HORIZONTAL_ALIGNMENT_CENTER, 1280, 82, Color(0.96, 0.98, 1.0))
+	draw_string(ThemeDB.fallback_font, Vector2(0, 292), "M O B I L E", HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(0.55, 0.72, 0.92))
+	_draw_menu_button(MENU_PRACTICE, "PRACTICE", Color(0.08, 0.38, 0.72), Color(0.42, 0.82, 1.0))
+	_draw_menu_button(MENU_FIGHT, "FIGHT", Color(0.55, 0.10, 0.20), Color(1.0, 0.42, 0.48))
+	draw_string(ThemeDB.fallback_font, Vector2(0, 625), "CHOOSE YOUR MODE", HORIZONTAL_ALIGNMENT_CENTER, 1280, 18, Color(0.48, 0.62, 0.78))
+	draw_string(ThemeDB.fallback_font, Vector2(0, 680), "PRACTICE  [P]     |     FIGHT  [ENTER]", HORIZONTAL_ALIGNMENT_CENTER, 1280, 15, Color(0.30, 0.42, 0.58))
+
+func _draw_menu_button(rect: Rect2, label: String, fill: Color, edge: Color) -> void:
+	draw_rect(Rect2(rect.position + Vector2(0, 7), rect.size), Color(0.0, 0.0, 0.0, 0.42))
+	draw_rect(rect, Color(0.018, 0.035, 0.075, 0.96))
+	draw_rect(Rect2(rect.position + Vector2(4, 4), rect.size - Vector2(8, 8)), fill)
+	draw_rect(rect, edge, false, 3.0)
+	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 51), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 34, Color.WHITE)
 
 func _draw_stage() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0.018, 0.027, 0.075))
