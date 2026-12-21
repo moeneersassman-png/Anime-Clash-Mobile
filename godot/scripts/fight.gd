@@ -70,7 +70,7 @@ func _ready() -> void:
 	enemy_texture = load("res://assets/characters/vex_sprites.png") as Texture2D
 	_load_player_animations()
 	var idle_texture: Texture2D = player_animations.get("idle", player_texture) as Texture2D
-	player_sprite = _make_fighter_sprite(idle_texture, Vector2(128, 192), 1.30)
+	player_sprite = _make_fighter_sprite(idle_texture, Vector2(512, 682), 0.36)
 	player_sprite.material = _make_chroma_material()
 	enemy_sprite = _make_fighter_sprite(enemy_texture)
 	add_child(player_sprite)
@@ -190,7 +190,7 @@ func _update_fighter_sprites() -> void:
 	enemy_sprite.position = Vector2(enemy_x, enemy_y - 133)
 	player_sprite.flip_h = player_facing < 0.0
 	enemy_sprite.flip_h = enemy_facing < 0.0
-	player_sprite.region_rect = Rect2(player_anim_frame * 128, 0, 128, 192)
+	player_sprite.region_rect = Rect2(player_anim_frame * 512, 0, 512, 682)
 	var enemy_frame := 2 if enemy_attack_time > 0.12 else 0
 	enemy_sprite.region_rect = Rect2(enemy_frame * 256, 0, 256, 341)
 
