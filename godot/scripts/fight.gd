@@ -48,6 +48,14 @@ var player_sprite: Sprite2D
 var enemy_sprite: Sprite2D
 var player_texture: Texture2D
 var enemy_texture: Texture2D
+var player_animations: Dictionary = {}
+var player_anim_name := ""
+var player_anim_frame := 0
+var player_anim_clock := 0.0
+var player_anim_fps := 8.0
+var player_anim_loop := true
+var player_anim_done := false
+var player_moving := false
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
@@ -56,33 +64,128 @@ func _ready() -> void:
 	randomize()
 	player_texture = load("res://assets/characters/kairo_sprites.png") as Texture2D
 	enemy_texture = load("res://assets/characters/vex_sprites.png") as Texture2D
-	player_sprite = _make_fighter_sprite(player_texture)
+	_load_player_animations()
+	var idle_texture: Texture2D = player_animations.get("idle", player_texture) as Texture2D
+	player_sprite = _make_fighter_sprite(idle_texture, Vector2(128, 192), 1.30)
+	player_sprite.material = _make_chroma_material()
 	enemy_sprite = _make_fighter_sprite(enemy_texture)
 	add_child(player_sprite)
 	add_child(enemy_sprite)
+	_set_player_animation("idle", true, 5.0)
 	_update_fighter_sprites()
 
-func _make_fighter_sprite(sheet: Texture2D) -> Sprite2D:
+func _load_player_animations() -> void:
+	var paths := {
+		"idle": "res://assets/characters/kairo/IMG-20261221-WA9107.jpg",
+		"walk": "res://assets/characters/kairo/IMG-20261221-WA3257.jpg",
+		"jump": "res://assets/characters/kairo/IMG-20261221-WA0565.jpg",
+		"light": "res://assets/characters/kairo/IMG-20261221-WA7042.jpg",
+		"heavy": "res://assets/characters/kairo/IMG-20261221-WA5225.jpg",
+		"ki": "res://assets/characters/kairo/IMG-20261221-WA8249.jpg",
+		"guard": "res://assets/characters/kairo/IMG-20261221-WA2548.jpg",
+		"hit": "res://assets/characters/kairo/IMG-20261221-WA2548.jpg",
+		"ko": "res://assets/characters/kairo/IMG-20261221-WA9945.jpg"
+	}
+	for animation_name in paths:
+		var animation_texture := load(paths[animation_name]) as Texture2D
+		if animation_texture != null:
+			player_animations[animation_name] = animation_texture
+
+func _make_chroma_material() -> ShaderMaterial:
+	var chroma_shader := Shader.new()
+	chroma_shader.code = """
+shader_type canvas_item;
+
+uniform float key_threshold = 0.16;
+uniform float key_softness = 0.24;
+
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	float green_strength = tex.g - max(tex.r, tex.b);
+	float keep_alpha = 1.0 - smoothstep(key_threshold, key_threshold + key_softness, green_strength);
+	COLOR = vec4(tex.rgb, tex.a * keep_alpha) * COLOR;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = chroma_shader
+	return material
+
+func _make_fighter_sprite(sheet: Texture2D, frame_size: Vector2 = Vector2(256, 341), sprite_scale: float = 0.78) -> Sprite2D:
 	var fighter := Sprite2D.new()
 	fighter.texture = sheet
 	fighter.region_enabled = true
-	fighter.region_rect = Rect2(0, 0, 256, 341)
+	fighter.region_rect = Rect2(Vector2.ZERO, frame_size)
 	fighter.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	fighter.scale = Vector2(0.78, 0.78)
+	fighter.scale = Vector2.ONE * sprite_scale
 	fighter.centered = true
 	fighter.z_index = 1
 	return fighter
 
+func _set_player_animation(animation_name: String, should_loop: bool, fps: float) -> void:
+	if not player_animations.has(animation_name) or player_sprite == null:
+		return
+	if player_anim_name == animation_name and player_anim_loop == should_loop:
+		return
+	player_anim_name = animation_name
+	player_anim_frame = 0
+	player_anim_clock = 0.0
+	player_anim_fps = fps
+	player_anim_loop = should_loop
+	player_anim_done = false
+	player_sprite.texture = player_animations[animation_name] as Texture2D
+
+func _update_player_animation(delta: float) -> void:
+	var desired := "idle"
+	if round_over and player_health <= 0.0:
+		desired = "ko"
+	elif player_flash > 0.0:
+		desired = "hit"
+	elif player_attack_time > 0.0:
+		desired = player_anim_name if player_anim_name in ["light", "heavy", "ki"] else "light"
+	elif player_guard:
+		desired = "guard"
+	elif player_airborne:
+		desired = "jump"
+	elif player_moving:
+		desired = "walk"
+
+	if desired != player_anim_name:
+		var should_loop := desired in ["idle", "walk", "jump", "guard", "ko"]
+		var fps := 5.0
+		match desired:
+			"walk": fps = 10.0
+			"jump": fps = 8.0
+			"guard": fps = 6.0
+			"light": fps = 12.0
+			"heavy": fps = 9.0
+			"ki": fps = 8.0
+			"hit": fps = 14.0
+			"ko": fps = 5.0
+		_set_player_animation(desired, should_loop, fps)
+
+	if player_anim_done:
+		return
+	player_anim_clock += delta
+	var frame_duration := 1.0 / maxf(player_anim_fps, 1.0)
+	while player_anim_clock >= frame_duration:
+		player_anim_clock -= frame_duration
+		if player_anim_frame < 3:
+			player_anim_frame += 1
+		elif player_anim_loop:
+			player_anim_frame = 0
+		else:
+			player_anim_done = true
+			break
+
 func _update_fighter_sprites() -> void:
 	if player_sprite == null or enemy_sprite == null:
 		return
-	player_sprite.position = Vector2(player_x, player_y - 133)
+	player_sprite.position = Vector2(player_x, player_y - 125)
 	enemy_sprite.position = Vector2(enemy_x, enemy_y - 133)
 	player_sprite.flip_h = player_facing < 0.0
 	enemy_sprite.flip_h = enemy_facing < 0.0
-	var player_frame := 2 if player_attack_time > 0.12 else (3 if player_guard else 0)
+	player_sprite.region_rect = Rect2(player_anim_frame * 128, 0, 128, 192)
 	var enemy_frame := 2 if enemy_attack_time > 0.12 else 0
-	player_sprite.region_rect = Rect2(player_frame * 256, 0, 256, 341)
 	enemy_sprite.region_rect = Rect2(enemy_frame * 256, 0, 256, 341)
 
 func _process(delta: float) -> void:
@@ -116,6 +219,7 @@ func _process(delta: float) -> void:
 	if right:
 		player_x += 340.0 * delta
 	player_x = clampf(player_x, LEFT_EDGE, RIGHT_EDGE)
+	player_moving = left != right
 	player_facing = 1.0 if player_x < enemy_x else -1.0
 
 	if (Input.is_key_pressed(KEY_SPACE) or held.has("jump")) and not player_airborne:
@@ -144,16 +248,25 @@ func _process(delta: float) -> void:
 
 	_cpu_update(delta)
 	_resolve_hits()
+	_update_player_animation(delta)
 	_update_fighter_sprites()
 	if player_health <= 0.0 or enemy_health <= 0.0:
 		round_over = true
 		message = "YOU WIN!" if enemy_health <= 0.0 else "DEFEATED"
 		message_time = 99.0
+		if player_health <= 0.0:
+			_set_player_animation("ko", true, 5.0)
 	queue_redraw()
 
 func attack_player(power: float) -> void:
 	player_attack_time = 0.30 if power < 0.2 else 0.48
 	player_attack_power = power
+	if power >= 0.30:
+		_set_player_animation("ki", false, 8.0)
+	elif power >= 0.20:
+		_set_player_animation("heavy", false, 9.0)
+	else:
+		_set_player_animation("light", false, 12.0)
 
 func _cpu_update(delta: float) -> void:
 	var distance := absf(enemy_x - player_x)
