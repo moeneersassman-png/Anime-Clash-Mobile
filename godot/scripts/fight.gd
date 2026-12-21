@@ -52,6 +52,8 @@ var player_texture: Texture2D
 var enemy_texture: Texture2D
 var player_animations: Dictionary = {}
 var player_anim_name := ""
+var player_frame_size := Vector2(512, 682)
+var player_sprite_scale := 0.38
 var player_anim_frame := 0
 var player_anim_clock := 0.0
 var player_anim_fps := 8.0
@@ -70,8 +72,14 @@ func _ready() -> void:
 	enemy_texture = load("res://assets/characters/vex_sprites.png") as Texture2D
 	_load_player_animations()
 	var idle_texture: Texture2D = player_animations.get("idle", player_texture) as Texture2D
-	player_sprite = _make_fighter_sprite(idle_texture, Vector2(512, 682), 0.36)
+	# All supplied Kairo sheets are four horizontal frames. Derive the frame
+	# dimensions from the real texture instead of relying on a hard-coded crop.
+	if idle_texture != null:
+		player_frame_size = Vector2(float(idle_texture.get_width()) / 4.0, float(idle_texture.get_height()))
+	player_sprite_scale = 0.38
+	player_sprite = _make_fighter_sprite(idle_texture, player_frame_size, player_sprite_scale)
 	player_sprite.material = _make_chroma_material()
+	player_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	enemy_sprite = _make_fighter_sprite(enemy_texture)
 	add_child(player_sprite)
 	add_child(enemy_sprite)
@@ -139,6 +147,11 @@ func _set_player_animation(animation_name: String, should_loop: bool, fps: float
 	player_anim_loop = should_loop
 	player_anim_done = false
 	player_sprite.texture = player_animations[animation_name] as Texture2D
+	# Recalculate each sheet's frame size so every pose uses the same four-frame layout.
+	var animation_texture := player_sprite.texture
+	player_frame_size = Vector2(float(animation_texture.get_width()) / 4.0, float(animation_texture.get_height()))
+	player_sprite.region_rect = Rect2(Vector2.ZERO, player_frame_size)
+	player_sprite.scale = Vector2.ONE * player_sprite_scale
 
 func _update_player_animation(delta: float) -> void:
 	var desired := "idle"
@@ -186,11 +199,13 @@ func _update_player_animation(delta: float) -> void:
 func _update_fighter_sprites() -> void:
 	if player_sprite == null or enemy_sprite == null:
 		return
-	player_sprite.position = Vector2(player_x, player_y - 125)
+	# Anchor Kairo by his feet, not by the center of each pose image.
+	# This keeps his boots planted on the arena floor through every animation.
+	player_sprite.position = Vector2(player_x, player_y - (player_frame_size.y * player_sprite_scale * 0.5))
 	enemy_sprite.position = Vector2(enemy_x, enemy_y - 133)
 	player_sprite.flip_h = player_facing < 0.0
 	enemy_sprite.flip_h = enemy_facing < 0.0
-	player_sprite.region_rect = Rect2(player_anim_frame * 512, 0, 512, 682)
+	player_sprite.region_rect = Rect2(player_anim_frame * player_frame_size.x, 0, player_frame_size.x, player_frame_size.y)
 	var enemy_frame := 2 if enemy_attack_time > 0.12 else 0
 	enemy_sprite.region_rect = Rect2(enemy_frame * 256, 0, 256, 341)
 
